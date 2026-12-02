@@ -76,7 +76,7 @@ textarea{min-height:100px;resize:vertical}
 .modal{position:fixed;inset:0;background:rgba(10,20,35,.55);display:grid;place-items:center;padding:16px;z-index:50}
 .modal .card{max-width:520px;width:100%;display:grid;gap:14px}
 .modal .card p{margin:0}
-.toast{position:fixed;left:50%;bottom:calc(110px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 20px;border-radius:12px;z-index:60;font-weight:600;max-width:90vw}
+.toast{position:fixed;left:50%;top:calc(16px + env(safe-area-inset-top,0px));transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 20px;border-radius:12px;z-index:60;font-weight:600;max-width:90vw}
 .note{background:var(--gold-soft);border-radius:12px;padding:12px 14px;font-size:.95rem}
 .muted{color:var(--muted)}
 .tip{font-size:.9rem;color:var(--muted);margin:.3em 0 0}
@@ -652,7 +652,7 @@ function vPaciente(){
       <button class="pri" type="button" id="nueva" style="width:100%">+ Anotar constantes</button>
       <div class="list" style="margin-top:14px">${con.length? con.map(c=>`<div class="card entry"><div class="when">
             <b>${diaSemana(c.fecha)} ${fmtFecha(c.fecha)} · ${esc(c.hora)}</b>
-            <span>${[c.pa&&"T/A "+c.pa, c.pulso&&"Pulso "+c.pulso, c.sat&&"Sat. "+c.sat+"%", c.temp&&"Temp. "+c.temp+" °C"].filter(Boolean).map(esc).join(" · ")||"Sin valores"}</span></div>
+            <span>${[c.pa&&"T/A "+c.pa, c.pulso&&"Pulso "+c.pulso, c.resp&&"Resp. "+c.resp, c.sat&&"Sat. "+c.sat+"%", c.temp&&"Temp. "+c.temp+" °C"].filter(Boolean).map(esc).join(" · ")||"Sin valores"}</span></div>
             <button class="small" type="button" data-edit="${c.id}">Cambiar</button>
             <button class="small del" type="button" data-del="${c.id}">Borrar</button></div>`).join("")
         : `<div class="empty">No hay constantes anotadas en ${nombreMes(V.y,V.m)}.</div>`}</div>`}
@@ -736,7 +736,7 @@ function vVisita(){
 
 /* ---------- Pantalla: anotar / cambiar constantes vitales ---------- */
 function vConstante(){
-  const p=pac(); const c=p.constantes.find(x=>x.id===V.eid) || {fecha:hoyISO(),hora:ahora(),pa:"",pulso:"",sat:"",temp:"",obs:""};
+  const p=pac(); const c=p.constantes.find(x=>x.id===V.eid) || {fecha:hoyISO(),hora:ahora(),pa:"",pulso:"",resp:"",sat:"",temp:"",obs:""};
   if(!V.eid && !enMes(c.fecha,V.y,V.m)) c.fecha = `${V.y}-${String(V.m+1).padStart(2,"0")}-01`;
   $("#app").innerHTML = `
     <button class="link" type="button" id="volver">‹ Volver sin guardar</button>
@@ -749,6 +749,7 @@ function vConstante(){
       <div class="fields">
         <div><label for="cPa">Presión arterial (mmHg)</label><input id="cPa" inputmode="numeric" placeholder="125/80" value="${esc(c.pa)}"></div>
         <div><label for="cPul">Pulso (lpm)</label><input id="cPul" inputmode="numeric" placeholder="72" value="${esc(c.pulso)}"></div>
+        <div><label for="cRes">Respiración (rpm)</label><input id="cRes" inputmode="numeric" placeholder="16" value="${esc(c.resp)}"></div>
         <div><label for="cSat">Saturación (%)</label><input id="cSat" inputmode="numeric" placeholder="97" value="${esc(c.sat)}"></div>
         <div><label for="cTem">Temperatura (°C)</label><input id="cTem" inputmode="decimal" placeholder="36,5" value="${esc(c.temp)}"></div>
       </div>
@@ -758,7 +759,7 @@ function vConstante(){
   $("#cAhora").onclick=()=>$("#cHora").value=ahora();
   const salir=()=>ir("paciente"); $("#volver").onclick=salir; $("#cancel").onclick=salir;
   $("#f").onsubmit=async e=>{ e.preventDefault();
-    const d={fecha:$("#cFecha").value,hora:$("#cHora").value,pa:$("#cPa").value.trim(),pulso:$("#cPul").value.trim(),sat:$("#cSat").value.trim(),temp:$("#cTem").value.trim(),obs:$("#cObs").value.trim()};
+    const d={fecha:$("#cFecha").value,hora:$("#cHora").value,pa:$("#cPa").value.trim(),pulso:$("#cPul").value.trim(),resp:$("#cRes").value.trim(),sat:$("#cSat").value.trim(),temp:$("#cTem").value.trim(),obs:$("#cObs").value.trim()};
     if(!d.fecha){ $("#cFecha").focus(); return; }
     if(V.eid) Object.assign(p.constantes.find(x=>x.id===V.eid),d); else p.constantes.push({id:uid(),...d});
     const f=parseISO(d.fecha); await guardar(); toast("Constantes guardadas"); ir("paciente",{tab:"constantes",y:f.getFullYear(),m:f.getMonth()}); };
@@ -878,12 +879,12 @@ function crearPDF(p, vis, con){
   }
   for(let i=0;i<con.length;i+=22){
     nueva(); cabecera(doc,p,"CONSTANTES VITALES");
-    const trozo=con.slice(i,i+22); const filas=trozo.map(c=>[fmtFecha(c.fecha),c.hora,c.pa,c.pulso,c.sat&&c.sat+" %",c.temp&&c.temp+" °C",c.obs]);
-    while(filas.length<22) filas.push(["","","","","","",""]);
-    doc.autoTable({ head:[["FECHA","HORA","Presión arterial","Pulso","Saturación","Temperatura","Observación"]], body:filas, startY:41,
+    const trozo=con.slice(i,i+22); const filas=trozo.map(c=>[fmtFecha(c.fecha),c.hora,c.pa,c.pulso,c.resp,c.sat&&c.sat+" %",c.temp&&c.temp+" °C",c.obs]);
+    while(filas.length<22) filas.push(["","","","","","","",""]);
+    doc.autoTable({ head:[["FECHA","HORA","Presión arterial","Pulso","Respiración","Saturación","Temperatura","Observación"]], body:filas, startY:41,
       margin:{left:10,right:10,bottom:10}, theme:"grid",
       styles:{font:"helvetica",fontSize:9,cellPadding:1.3,minCellHeight:6.6,lineColor:NAVY,lineWidth:.2,textColor:[20,20,20],halign:"center",valign:"middle"},
-      headStyles:{fillColor:GOLD,textColor:NAVY,fontStyle:"bold"}, columnStyles:{6:{halign:"left",cellWidth:70}} });
+      headStyles:{fillColor:GOLD,textColor:NAVY,fontStyle:"bold"}, columnStyles:{7:{halign:"left",cellWidth:62}} });
   }
   pie(doc);
   const nombre = `${p.nombre} ${nombreMes(V.y,V.m)}`.normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^\w]+/g,"-").replace(/^-|-$/g,"").toLowerCase();
