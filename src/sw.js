@@ -1,6 +1,6 @@
 // Guarda la app en el aparato: con internet carga la versión nueva, sin internet usa la guardada.
 // Los datos de pacientes NO pasan por aquí: viven en IndexedDB del navegador.
-const CACHE = "te-ayudo-v4";
+const CACHE = "te-ayudo-v5";
 const ARCHIVOS = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {

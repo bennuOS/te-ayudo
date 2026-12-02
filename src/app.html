@@ -80,14 +80,60 @@ textarea{min-height:100px;resize:vertical}
 .note{background:var(--gold-soft);border-radius:12px;padding:12px 14px;font-size:.95rem}
 .muted{color:var(--muted)}
 .tip{font-size:.9rem;color:var(--muted);margin:.3em 0 0}
-@media (max-width:520px){ body{font-size:18px} header.top img{width:52px;height:52px} }
+button.volver{border-color:var(--gold);color:var(--navy);font-size:1.05rem;padding:10px 18px}
+header.top .marca{display:flex;align-items:center;gap:12px;min-width:0}
+/* Animación de inicio */
+#splash{position:fixed;inset:0;z-index:100;display:grid;place-items:center;text-align:center;cursor:pointer;
+  background:radial-gradient(120% 90% at 50% 40%,#1f4a78 0%,var(--navy) 55%,#0d2240 100%);color:#fff;transition:opacity .6s ease,visibility .6s}
+#splash.fuera{opacity:0;visibility:hidden}
+#splash .sp-anillo{position:relative;width:min(56vw,300px);aspect-ratio:1;margin:0 auto}
+#splash svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+#splash circle{fill:none;stroke:var(--gold);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:302;stroke-dashoffset:302;animation:dibujar 1.3s cubic-bezier(.6,0,.2,1) .15s forwards}
+#splash circle.fino{stroke:rgba(255,255,255,.18);stroke-width:.6;stroke-dashoffset:0;animation:none}
+#splash img{position:absolute;inset:9%;width:82%;height:82%;border-radius:50%;background:#fff;opacity:0;transform:scale(.86);
+  box-shadow:0 18px 50px rgba(0,0,0,.35);animation:aparecer .9s cubic-bezier(.2,.8,.2,1) .55s forwards}
+#splash .sp-t{font-size:clamp(1.8rem,5vw,2.6rem);font-weight:700;letter-spacing:.04em;margin-top:28px;opacity:0;animation:subir .7s ease 1.15s forwards}
+#splash .sp-s{color:var(--gold);letter-spacing:.22em;text-transform:uppercase;font-size:.8rem;margin-top:6px;opacity:0;animation:subir .7s ease 1.35s forwards}
+#splash .sp-tocar{position:absolute;left:0;right:0;bottom:calc(28px + env(safe-area-inset-bottom,0px));font-size:.85rem;color:rgba(255,255,255,.55);opacity:0;animation:subir .6s ease 1.8s forwards}
+@keyframes dibujar{to{stroke-dashoffset:0}}
+@keyframes aparecer{to{opacity:1;transform:scale(1)}}
+@keyframes subir{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){ #splash *{animation:none!important;opacity:1!important;transform:none!important;stroke-dashoffset:0!important} }
+/* Guía paso a paso */
+.guia{display:grid;gap:18px}
+.guia .paso{color:var(--gold);font-weight:700;letter-spacing:.12em;text-transform:uppercase;font-size:.8rem}
+.guia h2{font-size:1.7rem;margin:0}
+.guia .texto{font-size:1.15rem;margin:0;max-width:60ch}
+.puntos{display:flex;gap:8px;justify-content:center}
+.puntos i{width:10px;height:10px;border-radius:50%;background:var(--line)}
+.puntos i.on{background:var(--gold);width:28px;border-radius:6px}
+.demo{position:relative;pointer-events:none;border:2px dashed var(--gold);border-radius:18px;padding:22px 18px 18px;background:var(--card);display:grid;gap:12px}
+.demo::before{content:"Así se ve en la app";position:absolute;top:-12px;left:16px;background:var(--bg);padding:0 8px;color:var(--gold);font-size:.8rem;font-weight:700;letter-spacing:.06em}
+.demo .dedo{outline:3px solid var(--gold);outline-offset:3px}
+.guia-nav{display:flex;gap:12px;flex-wrap:wrap}
+.guia-nav button{flex:1;min-width:140px}
+.bienvenida{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.bienvenida img{width:120px;height:120px;border-radius:50%;box-shadow:0 8px 24px rgba(22,54,92,.18)}
+@media (max-width:520px){ body{font-size:18px} header.top img{width:48px;height:48px} header.top small{display:none} }
 </style>
 </head>
 <body>
+<div id="splash" role="presentation">
+  <div>
+    <div class="sp-anillo">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle class="fino" cx="50" cy="50" r="48"></circle><circle cx="50" cy="50" r="48"></circle></svg>
+      <img src="__LOGO__" alt="">
+    </div>
+    <div class="sp-t">Te Ayudo</div>
+    <div class="sp-s">Registro de pacientes</div>
+  </div>
+  <div class="sp-tocar">Toque la pantalla para entrar</div>
+</div>
 <header class="top">
-  <img src="__LOGO__" alt="Logo Te Ayudo">
-  <div><h1>Te Ayudo<small>Registro de pacientes</small></h1></div>
+  <button class="volver" id="btnVolver" type="button" hidden>‹ Volver</button>
+  <div class="marca"><img src="__LOGO__" alt="Logo Te Ayudo"><h1>Te Ayudo<small>Registro de pacientes</small></h1></div>
   <div class="sp"></div>
+  <button class="small" id="btnAyuda" type="button">Ayuda</button>
   <button class="small" id="btnAjustes" type="button">Ajustes</button>
 </header>
 <main id="app"></main>
@@ -151,9 +197,35 @@ function toast(t){ const el=document.createElement("div"); el.className="toast";
 /* ---------- Navegación ---------- */
 const V = { pantalla:"lista", pid:null, y:new Date().getFullYear(), m:new Date().getMonth(), tab:"visitas" };
 const pac = () => S.pacientes.find(p=>p.id===V.pid);
-function ir(p, extra){ Object.assign(V,{pantalla:p},extra||{}); render(); window.scrollTo(0,0); }
+const PILA = [];            // pantallas anteriores, para «Volver»
+let ignorarPop = false, esperaPop = null;
+const foto = () => ({pantalla:V.pantalla, pid:V.pid, eid:V.eid, paso:V.paso});
+function ir(p, extra){
+  PILA.push(foto()); try{ history.pushState({teayudo:PILA.length},""); }catch(e){}
+  Object.assign(V,{pantalla:p},extra||{}); render(); window.scrollTo(0,0);
+}
+function reemplazar(p, extra){ Object.assign(V,{pantalla:p},extra||{}); render(); window.scrollTo(0,0); }
+function atras(){ if(!PILA.length) return; Object.assign(V,PILA.pop()); render(); window.scrollTo(0,0); }
+function volver(){
+  if(!PILA.length) return;
+  clearTimeout(esperaPop);
+  try{ history.back(); }catch(e){}
+  esperaPop = setTimeout(atras, 350);           // por si el navegador no avisa
+}
+function alInicio(){
+  const n = PILA.length; PILA.length = 0; V.pantalla = "lista"; V.eid = null; render(); window.scrollTo(0,0);
+  if(n){ ignorarPop = true; try{ history.go(-n); }catch(e){ ignorarPop=false; } }
+}
+window.addEventListener("popstate", ()=>{
+  clearTimeout(esperaPop);
+  if(ignorarPop){ ignorarPop = false; return; }
+  if($("#modal").innerHTML){ cerrarModal(); try{ history.pushState({teayudo:PILA.length},""); }catch(e){} return; }
+  atras();
+});
 function render(){
-  ({lista:vLista, paciente:vPaciente, fichaPac:vFichaPac, visita:vVisita, constante:vConstante, ajustes:vAjustes})[V.pantalla]();
+  ({lista:vLista, paciente:vPaciente, fichaPac:vFichaPac, visita:vVisita, constante:vConstante, ajustes:vAjustes, guia:vGuia})[V.pantalla]();
+  $("#btnVolver").hidden = !PILA.length;
+  $("#btnAyuda").hidden = V.pantalla==="guia";
 }
 
 /* ---------- Diálogos propios (grandes y claros) ---------- */
@@ -189,7 +261,6 @@ function vFichaPac(){
   const p = pac() || {nombre:"",nacimiento:"",telefono:""};
   const nuevo = !pac();
   $("#app").innerHTML = `
-    <button class="link" type="button" id="volver">‹ Volver</button>
     <h2>${nuevo?"Nuevo paciente":"Datos del paciente"}</h2>
     <form id="f" class="card" style="display:grid;gap:14px">
       <div><label for="fNombre">Nombre y apellidos (Usuari@)</label><input id="fNombre" required value="${esc(p.nombre)}" autocomplete="off"></div>
@@ -203,25 +274,23 @@ function vFichaPac(){
         <button type="submit" class="pri">Guardar</button>
       </div>
     </form>`;
-  $("#volver").onclick = ()=> nuevo? ir("lista") : ir("paciente");
   $("#f").onsubmit = async e=>{ e.preventDefault();
     const nombre=$("#fNombre").value.trim(); if(!nombre){ $("#fNombre").focus(); return; }
     if(nuevo){ const np={id:uid(),nombre,nacimiento:$("#fNac").value,telefono:$("#fTel").value.trim(),visitas:[],constantes:[]}; S.pacientes.push(np); V.pid=np.id; }
     else Object.assign(p,{nombre,nacimiento:$("#fNac").value,telefono:$("#fTel").value.trim()});
-    await guardar(); toast("Paciente guardado"); ir("paciente");
+    await guardar(); toast("Paciente guardado"); nuevo ? reemplazar("paciente",{tab:"visitas"}) : volver();
   };
   if(!nuevo) $("#borrarPac").onclick = ()=>preguntar(`¿Borrar a <b>${esc(p.nombre)}</b> y <b>todas</b> sus hojas? Esto no se puede deshacer.`,"Sí, borrar",async()=>{
-    S.pacientes = S.pacientes.filter(x=>x.id!==p.id); await guardar(); toast("Paciente borrado"); ir("lista"); });
+    S.pacientes = S.pacientes.filter(x=>x.id!==p.id); await guardar(); toast("Paciente borrado"); alInicio(); });
 }
 
 /* ---------- Pantalla: un paciente, su mes y sus hojas ---------- */
 function vPaciente(){
-  const p = pac(); if(!p) return ir("lista");
+  const p = pac(); if(!p) return alInicio();
   const vis = p.visitas.filter(v=>enMes(v.fecha,V.y,V.m)).sort((a,b)=>(a.fecha+a.entrada).localeCompare(b.fecha+b.entrada));
   const con = p.constantes.filter(c=>enMes(c.fecha,V.y,V.m)).sort((a,b)=>(a.fecha+a.hora).localeCompare(b.fecha+b.hora));
   const e = edad(p.nacimiento);
   $("#app").innerHTML = `
-    <button class="link" type="button" id="volver">‹ Todos los pacientes</button>
     <div class="card row" style="margin:8px 0 14px">
       <div class="grow" style="min-width:0"><h2 style="margin:0">${esc(p.nombre)}</h2>
         <span class="muted">${[e&&e+" años", p.nacimiento&&"Nac. "+fmtFecha(p.nacimiento), p.telefono&&"Tel. "+p.telefono].filter(Boolean).map(esc).join(" · ")||"Faltan datos"}</span></div>
@@ -253,7 +322,6 @@ function vPaciente(){
             <button class="small del" type="button" data-del="${c.id}">Borrar</button></div>`).join("")
         : `<div class="empty">No hay constantes anotadas en ${nombreMes(V.y,V.m)}.</div>`}</div>`}
     <div class="sticky"><button class="gold" type="button" id="pdf" style="width:100%">Descargar PDF de ${nombreMes(V.y,V.m)}</button></div>`;
-  $("#volver").onclick=()=>ir("lista");
   $("#editPac").onclick=()=>ir("fichaPac");
   $("#mAnt").onclick=()=>{ V.m--; if(V.m<0){V.m=11;V.y--;} render(); };
   $("#mSig").onclick=()=>{ V.m++; if(V.m>11){V.m=0;V.y++;} render(); };
@@ -289,8 +357,7 @@ function vVisita(){
   if(!V.eid && !enMes(v.fecha,V.y,V.m)) v.fecha = `${V.y}-${String(V.m+1).padStart(2,"0")}-01`;
   const act={...(v.act||{})};
   $("#app").innerHTML = `
-    <button class="link" type="button" id="volver">‹ Volver sin guardar</button>
-    <h2>${V.eid?"Cambiar visita":"Anotar visita"} · ${esc(p.nombre)}</h2>
+    <h2>${V.eid?"Completar visita":"Anotar visita"} · ${esc(p.nombre)}</h2>
     <form id="f" style="display:grid;gap:16px">
       <div class="card fields">
         <div><label for="vFecha">Fecha</label><input id="vFecha" type="date" required value="${esc(v.fecha)}"><p class="tip" id="vDia">${diaSemana(v.fecha)}</p><div id="vAviso" hidden class="note" style="margin-top:8px">Ese día ya está en la planilla. <button type="button" class="small" id="vIrDia">Completar ese día</button></div></div>
@@ -319,18 +386,18 @@ function vVisita(){
   const yaExiste=()=>p.visitas.find(x=>x.fecha===$("#vFecha").value && x.id!==V.eid);
   const revisarFecha=()=>{ const f=$("#vFecha").value; $("#vDia").textContent=f?diaSemana(f):""; $("#vAviso").hidden=!yaExiste(); };
   $("#vFecha").oninput=revisarFecha; revisarFecha();
-  $("#vIrDia").onclick=()=>{ const x=yaExiste(); if(x) ir("visita",{eid:x.id}); };
+  $("#vIrDia").onclick=()=>{ const x=yaExiste(); if(x) reemplazar("visita",{eid:x.id}); };
   document.querySelectorAll("[data-now]").forEach(b=>b.onclick=()=>$("#"+b.dataset.now).value=ahora());
   const pintar=b=>{ const on=!!act[b.dataset.k]; b.setAttribute("aria-pressed",on); b.querySelector(".box").textContent=on?"✓":""; };
   document.querySelectorAll(".act").forEach(b=>b.onclick=()=>{ act[b.dataset.k]=!act[b.dataset.k]; pintar(b); });
   $("#todas").onclick=()=>{ const todas=ACTS.every(([k])=>act[k]); ACTS.forEach(([k])=>act[k]=!todas); document.querySelectorAll(".act").forEach(pintar); $("#todas").textContent=todas?"Marcar todas":"Quitar todas"; };
-  const salir=()=>ir("paciente"); $("#volver").onclick=salir; $("#cancel").onclick=salir;
+  $("#cancel").onclick=volver;
   $("#f").onsubmit=async e=>{ e.preventDefault();
     const d={fecha:$("#vFecha").value,entrada:$("#vEnt").value,salida:$("#vSal").value,ta:$("#vTa").value.trim(),act,obs:$("#vObs").value.trim(),
       auxiliar:$("#vAux").value.trim(),firmaAux:fa.valor(),firmaUsu:fu.valor()};
     if(!d.fecha){ $("#vFecha").focus(); return; }
     if(V.eid) Object.assign(p.visitas.find(x=>x.id===V.eid),d); else p.visitas.push({id:uid(),...d});
-    const f=parseISO(d.fecha); await guardar(); toast("Visita guardada"); ir("paciente",{tab:"visitas",y:f.getFullYear(),m:f.getMonth()}); };
+    const f=parseISO(d.fecha); await guardar(); toast("Visita guardada"); Object.assign(V,{tab:"visitas",y:f.getFullYear(),m:f.getMonth()}); volver(); };
 }
 
 /* ---------- Pantalla: anotar / cambiar constantes vitales ---------- */
@@ -338,7 +405,6 @@ function vConstante(){
   const p=pac(); const c=p.constantes.find(x=>x.id===V.eid) || {fecha:hoyISO(),hora:ahora(),pa:"",pulso:"",resp:"",sat:"",temp:"",obs:""};
   if(!V.eid && !enMes(c.fecha,V.y,V.m)) c.fecha = `${V.y}-${String(V.m+1).padStart(2,"0")}-01`;
   $("#app").innerHTML = `
-    <button class="link" type="button" id="volver">‹ Volver sin guardar</button>
     <h2>${V.eid?"Cambiar constantes":"Anotar constantes"} · ${esc(p.nombre)}</h2>
     <form id="f" class="card" style="display:grid;gap:16px">
       <div class="fields">
@@ -356,19 +422,18 @@ function vConstante(){
       <div class="row end"><button type="button" id="cancel">Cancelar</button><button type="submit" class="pri grow">Guardar constantes</button></div>
     </form>`;
   $("#cAhora").onclick=()=>$("#cHora").value=ahora();
-  const salir=()=>ir("paciente"); $("#volver").onclick=salir; $("#cancel").onclick=salir;
+  $("#cancel").onclick=volver;
   $("#f").onsubmit=async e=>{ e.preventDefault();
     const d={fecha:$("#cFecha").value,hora:$("#cHora").value,pa:$("#cPa").value.trim(),pulso:$("#cPul").value.trim(),resp:$("#cRes").value.trim(),sat:$("#cSat").value.trim(),temp:$("#cTem").value.trim(),obs:$("#cObs").value.trim()};
     if(!d.fecha){ $("#cFecha").focus(); return; }
     if(V.eid) Object.assign(p.constantes.find(x=>x.id===V.eid),d); else p.constantes.push({id:uid(),...d});
-    const f=parseISO(d.fecha); await guardar(); toast("Constantes guardadas"); ir("paciente",{tab:"constantes",y:f.getFullYear(),m:f.getMonth()}); };
+    const f=parseISO(d.fecha); await guardar(); toast("Constantes guardadas"); Object.assign(V,{tab:"constantes",y:f.getFullYear(),m:f.getMonth()}); volver(); };
 }
 
 /* ---------- Pantalla: ajustes y copia de seguridad ---------- */
 function vAjustes(){
   const ult = S.copia ? new Date(S.copia).toLocaleDateString("es-ES") : "nunca";
   $("#app").innerHTML = `
-    <button class="link" type="button" id="volver">‹ Volver</button>
     <h2>Ajustes</h2>
     <form id="f" class="card" style="display:grid;gap:12px">
       <div><label for="aAux">Nombre del auxiliar (sale ya escrito en cada visita)</label><input id="aAux" value="${esc(S.ajustes.auxiliar)}"></div>
@@ -381,7 +446,6 @@ function vAjustes(){
       <label class="muted" for="imp" style="font-weight:400;margin:6px 0 0">Recuperar una copia guardada (sustituye todo lo que hay ahora):</label>
       <input type="file" id="imp" accept=".json,application/json">
     </div>`;
-  $("#volver").onclick=()=>ir("lista");
   $("#f").onsubmit=async e=>{e.preventDefault(); S.ajustes.auxiliar=$("#aAux").value.trim(); await guardar(); toast("Ajustes guardados");};
   $("#exp").onclick=async()=>{ S.copia=new Date().toISOString(); await guardar();
     descargar(new Blob([JSON.stringify(S)],{type:"application/json"}), `copia-te-ayudo-${hoyISO()}.json`); toast("Copia guardada en Descargas"); vAjustes(); };
@@ -389,10 +453,55 @@ function vAjustes(){
     r.onload=()=>{ let d; try{ d=JSON.parse(r.result); }catch(_){ d=null; }
       if(!d||!Array.isArray(d.pacientes)){ toast("Ese archivo no es una copia de esta aplicación"); e.target.value=""; return; }
       preguntar(`La copia tiene <b>${d.pacientes.length}</b> paciente(s). ¿Sustituir los datos actuales por los de la copia?`,"Sí, recuperar",async()=>{
-        S=d; S.ajustes=S.ajustes||{auxiliar:""}; await guardar(); toast("Copia recuperada"); ir("lista"); }); e.target.value=""; };
+        S=d; S.ajustes=S.ajustes||{auxiliar:""}; await guardar(); toast("Copia recuperada"); alInicio(); }); e.target.value=""; };
     r.readAsText(f); };
 }
 function descargar(blob,nombre){ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=nombre; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},1500); }
+
+/* ---------- Guía paso a paso ---------- */
+const PASOS = [
+  { t:"Bienvenido a Te Ayudo", x:"Aquí rellena las mismas hojas que antes hacía a mano: las <b>visitas diarias</b> y las <b>constantes vitales</b>. Al final descarga el <b>PDF</b> para el paciente. Esta guía le enseña cómo, en pocos pasos.",
+    d:()=>`<div class="bienvenida"><img src="${LOGO}" alt=""><p class="texto" style="margin:0">Lo que escriba se guarda <b>solo en esta tablet</b>. No hace falta internet ni contraseña.</p></div>`, sinDemo:true },
+  { t:"Añada a sus pacientes", x:"En la pantalla de inicio pulse <b>«+ Nuevo paciente»</b>. Escriba el nombre, la fecha de nacimiento y el teléfono. La edad se calcula sola.",
+    d:()=>`<button class="pri dedo" type="button">+ Nuevo paciente</button>
+      <div class="card pac" style="display:flex"><div class="ini">CR</div><div><b>Carmen Ruiz</b><span>85 años · 600 000 000</span></div><div class="arrow">›</div></div>
+      <p class="tip" style="margin:0">Después, toque el nombre del paciente para abrir sus hojas.</p>` },
+  { t:"Elija el mes", x:"Cada paciente tiene una planilla por mes. Con las flechas <b>‹ ›</b> cambia de mes.",
+    d:()=>`<div class="mes"><button type="button">‹</button><b>${nombreMes(new Date().getFullYear(),new Date().getMonth())}</b><button type="button">›</button></div>
+      <div class="tabs" style="margin:0"><button type="button" aria-selected="true">Visitas diarias</button><button type="button" aria-selected="false">Constantes vitales</button></div>` },
+  { t:"Añada cada día a la planilla", x:"Pulse <b>«+ Añadir un día a la planilla»</b>. Cada día ocupa una <b>columna</b> de la misma hoja. Si quiere seguir otro rato con un día que ya anotó, pulse <b>«Completar»</b>.",
+    d:()=>`<button class="pri dedo" type="button">+ Añadir un día a la planilla</button>
+      <div class="card entry"><div class="when"><b>Miércoles 02/12</b><span>10:00 a 13:00 · 9 de 14 actividades</span></div><button class="small dedo" type="button">Completar</button></div>` },
+  { t:"Marque lo que hizo", x:"Toque cada actividad que se hizo y aparece la marca verde. Toque otra vez para quitarla. Las firmas se hacen con el dedo, o se dejan en blanco para firmar en el papel.",
+    d:()=>`<div class="acts"><button type="button" class="act" aria-pressed="true"><span class="box">✓</span>Paseos externos</button><button type="button" class="act dedo" aria-pressed="false"><span class="box"></span>Merienda</button></div>` },
+  { t:"Constantes vitales", x:"En la pestaña <b>«Constantes vitales»</b> pulse <b>«+ Añadir una toma a la hoja»</b>. Anote presión, pulso, respiración, saturación y temperatura. Cada toma es una fila de la hoja.",
+    d:()=>`<button class="pri dedo" type="button">+ Añadir una toma a la hoja</button>
+      <div class="card entry"><div class="when"><b>Miércoles 02/12 · 10:15</b><span>T/A 130/85 · Pulso 76 · Resp. 16 · Sat. 96%</span></div></div>` },
+  { t:"Descargue el PDF", x:"Pulse el botón dorado. Puede descargar <b>todo el mes</b> o <b>elegir los días</b> que quiera. El PDF queda en «Descargas» y desde ahí se envía al paciente.",
+    d:()=>`<button class="gold dedo" type="button">Descargar PDF del mes</button><button type="button">Elegir días…</button>` },
+  { t:"Guarde una copia cada semana", x:"Los datos están solo en esta tablet. Una vez a la semana entre en <b>«Ajustes»</b> y pulse <b>«Guardar copia en un archivo»</b>. Así no se pierde nada si la tablet se estropea.",
+    d:()=>`<div class="row"><button class="small dedo" type="button">Ajustes</button><span class="muted">→</span><button class="pri" type="button">Guardar copia en un archivo</button></div>` },
+  { t:"¡Listo para empezar!", x:"Recuerde: el botón <b>«‹ Volver»</b> de arriba siempre le lleva a la pantalla anterior. Y esta guía se vuelve a ver cuando quiera con el botón <b>«Ayuda»</b>.",
+    d:()=>`<div class="row"><button class="volver dedo" type="button">‹ Volver</button><button class="small dedo" type="button">Ayuda</button></div>` }
+];
+function vGuia(){
+  const i = Math.max(0, Math.min(V.paso||0, PASOS.length-1)), s = PASOS[i], ultimo = i===PASOS.length-1;
+  $("#app").innerHTML = `<section class="guia" aria-live="polite">
+    <div class="puntos" aria-hidden="true">${PASOS.map((_,k)=>`<i class="${k===i?"on":""}"></i>`).join("")}</div>
+    <div><div class="paso">${i===0?"Guía rápida":`Paso ${i} de ${PASOS.length-2}`}</div><h2>${s.t}</h2></div>
+    <p class="texto">${s.x}</p>
+    ${s.sinDemo? s.d() : `<div class="demo" aria-hidden="true">${s.d()}</div>`}
+    <div class="guia-nav">
+      ${i>0?`<button type="button" id="gAnt">‹ Anterior</button>`:""}
+      <button type="button" class="${ultimo?"gold":"pri"}" id="gSig">${ultimo?"Empezar a usar la app":"Siguiente ›"}</button>
+    </div>
+    ${ultimo?"":`<button type="button" class="link" id="gSaltar" style="justify-self:center">Saltar la guía</button>`}
+  </section>`;
+  const fin = async()=>{ S.guiaVista = true; await guardar(); volver(); };
+  if($("#gAnt")) $("#gAnt").onclick = ()=>{ V.paso = i-1; vGuia(); window.scrollTo(0,0); };
+  $("#gSig").onclick = ()=>{ if(ultimo) fin(); else { V.paso = i+1; vGuia(); window.scrollTo(0,0); } };
+  if($("#gSaltar")) $("#gSaltar").onclick = fin;
+}
 
 /* ---------- PDF ---------- */
 function elegirPDF(p, vis, con){
@@ -516,7 +625,11 @@ function crearPDF(p, vis, con, sufijo){
 }
 
 /* ---------- Arranque ---------- */
-$("#btnAjustes").onclick=()=>ir("ajustes");
+$("#btnAjustes").onclick=()=>{ if(V.pantalla!=="ajustes") ir("ajustes"); };
+$("#btnAyuda").onclick=()=>ir("guia",{paso:0});
+$("#btnVolver").onclick=volver;
+const lento = !window.matchMedia || !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const finAnimacion = new Promise(res=>{ const sp=$("#splash"); sp.onclick=res; setTimeout(res, lento?2600:500); });
 (async()=>{
   await DB.open();
   const d = await DB.get(); if(d && Array.isArray(d.pacientes)) S=d;
@@ -524,6 +637,9 @@ $("#btnAjustes").onclick=()=>ir("ajustes");
   // En la web: guarda la app en la tablet para que abra sin internet
   if(location.protocol.startsWith("http") && "serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
   render();
+  await finAnimacion;
+  $("#splash").classList.add("fuera"); setTimeout(()=>$("#splash").remove(), 700);
+  if(!S.guiaVista) ir("guia",{paso:0});
 })();
 </script>
 </body>
