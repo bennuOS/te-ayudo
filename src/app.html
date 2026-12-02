@@ -233,16 +233,19 @@ function vPaciente(){
       <button type="button" role="tab" aria-selected="${V.tab==="constantes"}" data-t="constantes">Constantes vitales (${con.length})</button>
     </div>
     ${V.tab==="visitas" ? `
-      <button class="pri" type="button" id="nueva" style="width:100%">+ Anotar visita</button>
+      <p class="note" style="margin:0 0 12px">Planilla de <b>${nombreMes(V.y,V.m)}</b>: ${vis.length} de ${vis.length>10?vis.length:10} columnas rellenas.
+        Cada día que añada ocupa la <b>siguiente columna</b> de esta misma planilla. Para seguir rellenando un día ya anotado, pulse <b>«Completar»</b>.</p>
+      <button class="pri" type="button" id="nueva" style="width:100%">+ Añadir un día a la planilla</button>
       <div class="list" style="margin-top:14px">${vis.length? vis.map(v=>{
           const n=ACTS.filter(([k])=>v.act&&v.act[k]).length;
           return `<div class="card entry"><div class="when"><b>${diaSemana(v.fecha)} ${fmtFecha(v.fecha)}</b>
             <span>${v.entrada||"--:--"} a ${v.salida||"--:--"} · ${n} de ${ACTS.length} actividades${v.firmaUsu?" · firmada":""}</span></div>
-            <button class="small" type="button" data-edit="${v.id}">Cambiar</button>
+            <button class="small" type="button" data-edit="${v.id}">Completar</button>
             <button class="small del" type="button" data-del="${v.id}">Borrar</button></div>`;}).join("")
         : `<div class="empty">No hay visitas anotadas en ${nombreMes(V.y,V.m)}.</div>`}</div>`
     : `
-      <button class="pri" type="button" id="nueva" style="width:100%">+ Anotar constantes</button>
+      <p class="note" style="margin:0 0 12px">Hoja de constantes de <b>${nombreMes(V.y,V.m)}</b>: cada toma que añada es una <b>fila nueva</b> de la misma hoja.</p>
+      <button class="pri" type="button" id="nueva" style="width:100%">+ Añadir una toma a la hoja</button>
       <div class="list" style="margin-top:14px">${con.length? con.map(c=>`<div class="card entry"><div class="when">
             <b>${diaSemana(c.fecha)} ${fmtFecha(c.fecha)} · ${esc(c.hora)}</b>
             <span>${[c.pa&&"T/A "+c.pa, c.pulso&&"Pulso "+c.pulso, c.resp&&"Resp. "+c.resp, c.sat&&"Sat. "+c.sat+"%", c.temp&&"Temp. "+c.temp+" °C"].filter(Boolean).map(esc).join(" · ")||"Sin valores"}</span></div>
@@ -290,7 +293,7 @@ function vVisita(){
     <h2>${V.eid?"Cambiar visita":"Anotar visita"} · ${esc(p.nombre)}</h2>
     <form id="f" style="display:grid;gap:16px">
       <div class="card fields">
-        <div><label for="vFecha">Fecha</label><input id="vFecha" type="date" required value="${esc(v.fecha)}"><p class="tip" id="vDia">${diaSemana(v.fecha)}</p></div>
+        <div><label for="vFecha">Fecha</label><input id="vFecha" type="date" required value="${esc(v.fecha)}"><p class="tip" id="vDia">${diaSemana(v.fecha)}</p><div id="vAviso" hidden class="note" style="margin-top:8px">Ese día ya está en la planilla. <button type="button" class="small" id="vIrDia">Completar ese día</button></div></div>
         <div><label for="vEnt">Hora de entrada</label><div class="row" style="flex-wrap:nowrap"><input id="vEnt" type="time" value="${esc(v.entrada)}"><button type="button" class="small" data-now="vEnt">Ahora</button></div></div>
         <div><label for="vSal">Hora de salida</label><div class="row" style="flex-wrap:nowrap"><input id="vSal" type="time" value="${esc(v.salida)}"><button type="button" class="small" data-now="vSal">Ahora</button></div></div>
       </div>
@@ -313,7 +316,10 @@ function vVisita(){
     </form>`;
   const fa=padFirma($("#sAux"),v.firmaAux), fu=padFirma($("#sUsu"),v.firmaUsu);
   $("#bAux").onclick=()=>fa.borrar(); $("#bUsu").onclick=()=>fu.borrar();
-  $("#vFecha").oninput=e=>$("#vDia").textContent=e.target.value?diaSemana(e.target.value):"";
+  const yaExiste=()=>p.visitas.find(x=>x.fecha===$("#vFecha").value && x.id!==V.eid);
+  const revisarFecha=()=>{ const f=$("#vFecha").value; $("#vDia").textContent=f?diaSemana(f):""; $("#vAviso").hidden=!yaExiste(); };
+  $("#vFecha").oninput=revisarFecha; revisarFecha();
+  $("#vIrDia").onclick=()=>{ const x=yaExiste(); if(x) ir("visita",{eid:x.id}); };
   document.querySelectorAll("[data-now]").forEach(b=>b.onclick=()=>$("#"+b.dataset.now).value=ahora());
   const pintar=b=>{ const on=!!act[b.dataset.k]; b.setAttribute("aria-pressed",on); b.querySelector(".box").textContent=on?"✓":""; };
   document.querySelectorAll(".act").forEach(b=>b.onclick=()=>{ act[b.dataset.k]=!act[b.dataset.k]; pintar(b); });
@@ -397,11 +403,35 @@ function elegirPDF(p, vis, con){
     <button type="button" class="gold" data-q="todo">Todo el mes</button>
     <button type="button" data-q="visitas" ${vis.length?"":"disabled"}>Solo visitas diarias (${vis.length})</button>
     <button type="button" data-q="constantes" ${con.length?"":"disabled"}>Solo constantes vitales (${con.length})</button>
+    <button type="button" id="elegirDias">Elegir días…</button>
     <button type="button" class="link" id="mNo">Cancelar</button></div></div>`;
   $("#mNo").onclick=cerrarModal;
+  $("#elegirDias").onclick=()=>elegirDias(p, vis, con);
   document.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>{ cerrarModal();
     try{ crearPDF(p, b.dataset.q==="constantes"?[]:vis, b.dataset.q==="visitas"?[]:con); }
     catch(err){ console.error(err); toast("No se pudo crear el PDF"); } });
+}
+
+function elegirDias(p, vis, con){
+  const fechas=[...new Set([...vis,...con].map(x=>x.fecha))].sort();
+  $("#modal").innerHTML = `<div class="modal"><div class="card" role="dialog" aria-modal="true" style="max-height:90vh;overflow:auto">
+    <p style="font-size:1.1rem"><b>¿Qué días quiere en el PDF?</b></p>
+    <div class="row"><button type="button" class="small" id="dTodos">Todos</button><button type="button" class="small" id="dNing">Ninguno</button></div>
+    <div class="list">${fechas.map(f=>{ const nv=vis.filter(v=>v.fecha===f).length, nc=con.filter(c=>c.fecha===f).length;
+      return `<button type="button" class="act" data-f="${f}" aria-pressed="false"><span class="box"></span>
+        <span><b>${diaSemana(f)} ${fmtFecha(f)}</b><br><span class="muted" style="font-size:.85rem">${[nv&&"visita",nc&&(nc+" toma"+(nc>1?"s":"")+" de constantes")].filter(Boolean).join(" y ")}</span></span></button>`;}).join("")}</div>
+    <div class="row end"><button type="button" id="mNo">Cancelar</button><button type="button" class="gold grow" id="dOk" disabled>Descargar PDF</button></div></div></div>`;
+  const sel=new Set();
+  const pintar=()=>{ document.querySelectorAll("[data-f]").forEach(b=>{ const on=sel.has(b.dataset.f); b.setAttribute("aria-pressed",on); b.querySelector(".box").textContent=on?"✓":""; });
+    $("#dOk").disabled=!sel.size; $("#dOk").textContent=sel.size?`Descargar PDF (${sel.size} día${sel.size>1?"s":""})`:"Descargar PDF"; };
+  document.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{ sel.has(b.dataset.f)?sel.delete(b.dataset.f):sel.add(b.dataset.f); pintar(); });
+  $("#dTodos").onclick=()=>{ fechas.forEach(f=>sel.add(f)); pintar(); };
+  $("#dNing").onclick=()=>{ sel.clear(); pintar(); };
+  $("#mNo").onclick=cerrarModal;
+  $("#dOk").onclick=()=>{ cerrarModal();
+    const sufijo = sel.size===1 ? fmtFecha([...sel][0]).replace(/\//g,"-") : "";
+    try{ crearPDF(p, vis.filter(v=>sel.has(v.fecha)), con.filter(c=>sel.has(c.fecha)), sufijo); }
+    catch(err){ console.error(err); toast("No se pudo crear el PDF"); } };
 }
 
 const NAVY=[22,54,92], GOLD=[200,153,79];
@@ -462,7 +492,7 @@ function tablaVisitas(doc, p, grupo){
     }
   });
 }
-function crearPDF(p, vis, con){
+function crearPDF(p, vis, con, sufijo){
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({orientation:"landscape",unit:"mm",format:"a4"});
   let primera=true; const nueva=()=>{ if(!primera) doc.addPage(); primera=false; };
@@ -480,7 +510,7 @@ function crearPDF(p, vis, con){
       headStyles:{fillColor:GOLD,textColor:NAVY,fontStyle:"bold"}, columnStyles:{7:{halign:"left",cellWidth:62}} });
   }
   pie(doc);
-  const nombre = `${p.nombre} ${nombreMes(V.y,V.m)}`.normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^\w]+/g,"-").replace(/^-|-$/g,"").toLowerCase();
+  const nombre = `${p.nombre} ${sufijo||nombreMes(V.y,V.m)}`.normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^\w]+/g,"-").replace(/^-|-$/g,"").toLowerCase();
   descargar(doc.output("blob"), nombre+".pdf");
   toast("PDF descargado");
 }
