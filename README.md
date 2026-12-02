@@ -13,7 +13,8 @@ App web de un solo archivo para anotar las visitas diarias y las constantes vita
 |---|---|
 | `te-ayudo.html` | La app lista para usar (generada) |
 | `src/app.html` | Código fuente de la app |
-| `src/logo.jpg` | Logo de Te Ayudo |
+| `src/logo.jpg` | Logo de Te Ayudo (versión pequeña para la app) |
+| `logo/logo-te-ayudo.png` | Logo en tamaño grande (1254 px), con «Marcano C» |
 | `vendor/` | jsPDF 2.5.1 y jsPDF-AutoTable 3.8.2 (licencia MIT) |
 | `index.html`, `sw.js`, `manifest.webmanifest`, `icon-*.png` | Versión web para GitHub Pages (generada) |
 | `build.py` | Genera `te-ayudo.html` y la versión web |
